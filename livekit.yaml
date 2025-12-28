@@ -1,0 +1,12 @@
+port: 7880
+rtc:
+  port_range_start: 50000
+  port_range_end: 50100
+  use_external_ip: false
+  tcp_port: 7881
+  # use TURN for local development since direct RTC won't work through Docker
+  use_ice_lite: true
+keys:
+  devkey: secret
+logging:
+  level: debug

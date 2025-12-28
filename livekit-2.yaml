@@ -1,0 +1,10 @@
+port: 7891
+rtc:
+  port_range_start: 50100
+  port_range_end: 50150
+  use_external_ip: false
+  tcp_port: 7892
+keys:
+  devkey: secret
+logging:
+  level: info

@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Rwaj WebSocket Demo</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #1a1a2e;
+            color: #eee;
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        h1 {
+            text-align: center;
+            margin-bottom: 30px;
+            color: #4fc3f7;
+        }
+        .status-bar {
+            background: #16213e;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .status-indicator {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .status-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: #ff4757;
+        }
+        .status-dot.connected {
+            background: #2ed573;
+        }
+        .grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+        @media (max-width: 768px) {
+            .grid {
+                grid-template-columns: 1fr;
+            }
+        }
+        .panel {
+            background: #16213e;
+            border-radius: 8px;
+            padding: 20px;
+        }
+        .panel h2 {
+            margin-bottom: 15px;
+            color: #4fc3f7;
+            font-size: 1.2rem;
+        }
+        .input-group {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+        input, button {
+            padding: 10px 15px;
+            border-radius: 5px;
+            border: none;
+            font-size: 14px;
+        }
+        input {
+            flex: 1;
+            background: #0f3460;
+            color: #fff;
+        }
+        input::placeholder {
+            color: #888;
+        }
+        button {
+            background: #4fc3f7;
+            color: #1a1a2e;
+            cursor: pointer;
+            font-weight: 600;
+            transition: background 0.2s;
+        }
+        button:hover {
+            background: #29b6f6;
+        }
+        button.danger {
+            background: #ff4757;
+            color: white;
+        }
+        .messages {
+            background: #0f3460;
+            border-radius: 5px;
+            padding: 15px;
+            height: 300px;
+            overflow-y: auto;
+            font-family: monospace;
+            font-size: 13px;
+        }
+        .message {
+            margin-bottom: 8px;
+            padding: 5px 0;
+            border-bottom: 1px solid #1a1a2e;
+        }
+        .message .time {
+            color: #888;
+            margin-right: 10px;
+        }
+        .message .from {
+            color: #4fc3f7;
+            margin-right: 10px;
+        }
+        .message.system {
+            color: #ffd93d;
+        }
+        .rooms-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 15px;
+        }
+        .room-tag {
+            background: #0f3460;
+            padding: 5px 12px;
+            border-radius: 15px;
+            font-size: 12px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .room-tag .leave {
+            cursor: pointer;
+            color: #ff4757;
+        }
+        .server-info {
+            font-size: 12px;
+            color: #888;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Rwaj WebSocket Demo</h1>
+        
+        <div class="status-bar">
+            <div class="status-indicator">
+                <div class="status-dot" id="statusDot"></div>
+                <span id="statusText">Disconnected</span>
+            </div>
+            <div class="server-info">
+                <span id="serverInfo">-</span> | 
+                Client: <span id="clientId">-</span>
+            </div>
+        </div>
+
+        <div class="grid">
+            <!-- Connection Panel -->
+            <div class="panel">
+                <h2>Connection</h2>
+                <div class="input-group">
+                    <input type="text" id="wsUrl" placeholder="WebSocket URL" value="ws://localhost:8000/ws">
+                    <button onclick="connect()" id="connectBtn">Connect</button>
+                </div>
+                <p style="font-size: 12px; color: #888; margin-top: 10px;">
+                    Try different ports (8001, 8002, 8003) to connect to different server pods.
+                </p>
+            </div>
+
+            <!-- Rooms Panel -->
+            <div class="panel">
+                <h2>Rooms</h2>
+                <div class="rooms-list" id="roomsList">
+                    <!-- room tags go here -->
+                </div>
+                <div class="input-group">
+                    <input type="text" id="roomName" placeholder="Room name">
+                    <button onclick="joinRoom()">Join Room</button>
+                </div>
+            </div>
+
+            <!-- Room Chat Panel -->
+            <div class="panel">
+                <h2>Room Messages</h2>
+                <div class="messages" id="roomMessages">
+                    <!-- messages go here -->
+                </div>
+                <div class="input-group" style="margin-top: 15px;">
+                    <input type="text" id="roomInput" placeholder="Type a message..." onkeypress="handleRoomKeyPress(event)">
+                    <button onclick="sendRoomMessage()">Send</button>
+                </div>
+            </div>
+
+            <!-- Broadcast Panel -->
+            <div class="panel">
+                <h2>Broadcast (All Clients)</h2>
+                <div class="messages" id="broadcastMessages">
+                    <!-- broadcasts go here -->
+                </div>
+                <div class="input-group" style="margin-top: 15px;">
+                    <input type="text" id="broadcastInput" placeholder="Broadcast message..." onkeypress="handleBroadcastKeyPress(event)">
+                    <button onclick="sendBroadcast()">Broadcast</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let ws = null;
+        let clientId = null;
+        let serverId = null;
+        let currentRooms = new Set();
+        let selectedRoom = null;
+
+        function connect() {
+            const url = document.getElementById('wsUrl').value;
+            
+            if (ws && ws.readyState === WebSocket.OPEN) {
+                ws.close();
+                return;
+            }
+
+            ws = new WebSocket(url);
+
+            ws.onopen = () => {
+                console.log('Connected!');
+                updateStatus(true);
+            };
+
+            ws.onclose = () => {
+                console.log('Disconnected');
+                updateStatus(false);
+                clientId = null;
+                serverId = null;
+            };
+
+            ws.onerror = (err) => {
+                console.error('WebSocket error:', err);
+                addSystemMessage('roomMessages', 'Connection error');
+            };
+
+            ws.onmessage = (event) => {
+                const data = JSON.parse(event.data);
+                handleMessage(data);
+            };
+        }
+
+        function handleMessage(data) {
+            console.log('Received:', data);
+
+            switch (data.type) {
+                case 'connected':
+                    clientId = data.client_id;
+                    serverId = data.server_id;
+                    document.getElementById('clientId').textContent = clientId.substring(0, 8) + '...';
+                    document.getElementById('serverInfo').textContent = 'Server: ' + serverId;
+                    addSystemMessage('roomMessages', `Connected to ${serverId}`);
+                    break;
+
+                case 'user_joined':
+                    addSystemMessage('roomMessages', `User ${data.client_id.substring(0,8)} joined ${data.room}`);
+                    break;
+
+                case 'user_left':
+                    addSystemMessage('roomMessages', `User ${data.client_id.substring(0,8)} left ${data.room}`);
+                    break;
+
+                case 'message':
+                    addMessage('roomMessages', data.from, data.content, data.timestamp);
+                    break;
+
+                case 'broadcast':
+                    addMessage('broadcastMessages', data.from, data.content, data.timestamp);
+                    break;
+
+                case 'pong':
+                    console.log('pong received');
+                    break;
+
+                default:
+                    console.log('Unknown message type:', data.type);
+            }
+        }
+
+        function updateStatus(connected) {
+            const dot = document.getElementById('statusDot');
+            const text = document.getElementById('statusText');
+            const btn = document.getElementById('connectBtn');
+
+            if (connected) {
+                dot.classList.add('connected');
+                text.textContent = 'Connected';
+                btn.textContent = 'Disconnect';
+                btn.classList.add('danger');
+            } else {
+                dot.classList.remove('connected');
+                text.textContent = 'Disconnected';
+                btn.textContent = 'Connect';
+                btn.classList.remove('danger');
+                document.getElementById('serverInfo').textContent = '-';
+                document.getElementById('clientId').textContent = '-';
+            }
+        }
+
+        function joinRoom() {
+            const room = document.getElementById('roomName').value.trim();
+            if (!room || !ws || ws.readyState !== WebSocket.OPEN) return;
+
+            ws.send(JSON.stringify({
+                type: 'join_room',
+                room: room
+            }));
+
+            currentRooms.add(room);
+            if (!selectedRoom) selectedRoom = room;
+            updateRoomsList();
+            document.getElementById('roomName').value = '';
+        }
+
+        function leaveRoom(room) {
+            if (!ws || ws.readyState !== WebSocket.OPEN) return;
+
+            ws.send(JSON.stringify({
+                type: 'leave_room',
+                room: room
+            }));
+
+            currentRooms.delete(room);
+            if (selectedRoom === room) {
+                selectedRoom = currentRooms.size > 0 ? Array.from(currentRooms)[0] : null;
+            }
+            updateRoomsList();
+        }
+
+        function updateRoomsList() {
+            const container = document.getElementById('roomsList');
+            container.innerHTML = '';
+
+            currentRooms.forEach(room => {
+                const tag = document.createElement('div');
+                tag.className = 'room-tag';
+                if (room === selectedRoom) {
+                    tag.style.background = '#4fc3f7';
+                    tag.style.color = '#1a1a2e';
+                }
+                tag.innerHTML = `
+                    <span onclick="selectRoom('${room}')" style="cursor:pointer">${room}</span>
+                    <span class="leave" onclick="leaveRoom('${room}')">×</span>
+                `;
+                container.appendChild(tag);
+            });
+        }
+
+        function selectRoom(room) {
+            selectedRoom = room;
+            updateRoomsList();
+        }
+
+        function sendRoomMessage() {
+            const input = document.getElementById('roomInput');
+            const content = input.value.trim();
+            
+            if (!content || !ws || ws.readyState !== WebSocket.OPEN || !selectedRoom) return;
+
+            ws.send(JSON.stringify({
+                type: 'room_message',
+                room: selectedRoom,
+                content: content
+            }));
+
+            input.value = '';
+        }
+
+        function sendBroadcast() {
+            const input = document.getElementById('broadcastInput');
+            const content = input.value.trim();
+            
+            if (!content || !ws || ws.readyState !== WebSocket.OPEN) return;
+
+            ws.send(JSON.stringify({
+                type: 'broadcast',
+                content: content
+            }));
+
+            input.value = '';
+        }
+
+        function addMessage(containerId, from, content, timestamp) {
+            const container = document.getElementById(containerId);
+            const div = document.createElement('div');
+            div.className = 'message';
+            
+            const time = timestamp ? new Date(timestamp).toLocaleTimeString() : new Date().toLocaleTimeString();
+            const fromDisplay = from ? from.substring(0, 8) : 'unknown';
+            
+            div.innerHTML = `
+                <span class="time">${time}</span>
+                <span class="from">${fromDisplay}</span>
+                <span>${escapeHtml(content)}</span>
+            `;
+            container.appendChild(div);
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function addSystemMessage(containerId, message) {
+            const container = document.getElementById(containerId);
+            const div = document.createElement('div');
+            div.className = 'message system';
+            div.innerHTML = `
+                <span class="time">${new Date().toLocaleTimeString()}</span>
+                <span>${escapeHtml(message)}</span>
+            `;
+            container.appendChild(div);
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        function handleRoomKeyPress(event) {
+            if (event.key === 'Enter') sendRoomMessage();
+        }
+
+        function handleBroadcastKeyPress(event) {
+            if (event.key === 'Enter') sendBroadcast();
+        }
+
+        // ping to keep connection alive
+        setInterval(() => {
+            if (ws && ws.readyState === WebSocket.OPEN) {
+                ws.send(JSON.stringify({ type: 'ping' }));
+            }
+        }, 30000);
+    </script>
+</body>
+</html>

@@ -1,0 +1,717 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Rwaj WebRTC Streaming Demo</title>
+    <script src="https://cdn.jsdelivr.net/npm/livekit-client/dist/livekit-client.umd.min.js"></script>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #1a1a2e;
+            color: #eee;
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+        h1 {
+            text-align: center;
+            margin-bottom: 10px;
+            color: #4fc3f7;
+        }
+        .subtitle {
+            text-align: center;
+            color: #888;
+            margin-bottom: 30px;
+        }
+        .tabs {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            margin-bottom: 30px;
+        }
+        .tab {
+            padding: 12px 30px;
+            border-radius: 25px;
+            background: #16213e;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .tab:hover {
+            background: #0f3460;
+        }
+        .tab.active {
+            background: #4fc3f7;
+            color: #1a1a2e;
+        }
+        .panel {
+            background: #16213e;
+            border-radius: 12px;
+            padding: 25px;
+            margin-bottom: 20px;
+        }
+        .panel h2 {
+            color: #4fc3f7;
+            margin-bottom: 20px;
+        }
+        .form-row {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 15px;
+            flex-wrap: wrap;
+        }
+        .form-group {
+            flex: 1;
+            min-width: 200px;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+            color: #888;
+            font-size: 12px;
+        }
+        input, select {
+            width: 100%;
+            padding: 12px;
+            border-radius: 6px;
+            border: none;
+            background: #0f3460;
+            color: #fff;
+            font-size: 14px;
+        }
+        button {
+            padding: 12px 25px;
+            border-radius: 6px;
+            border: none;
+            background: #4fc3f7;
+            color: #1a1a2e;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        button:hover {
+            background: #29b6f6;
+        }
+        button:disabled {
+            background: #555;
+            cursor: not-allowed;
+        }
+        button.danger {
+            background: #ff4757;
+            color: white;
+        }
+        .video-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+            gap: 20px;
+            margin-top: 20px;
+        }
+        .video-container {
+            background: #0f3460;
+            border-radius: 8px;
+            overflow: hidden;
+            aspect-ratio: 16/9;
+            position: relative;
+        }
+        .video-container video {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        .video-label {
+            position: absolute;
+            bottom: 10px;
+            left: 10px;
+            background: rgba(0,0,0,0.7);
+            padding: 5px 12px;
+            border-radius: 15px;
+            font-size: 12px;
+        }
+        .stats-bar {
+            display: flex;
+            gap: 30px;
+            background: #0f3460;
+            padding: 15px 20px;
+            border-radius: 8px;
+            margin-top: 20px;
+            flex-wrap: wrap;
+        }
+        .stat {
+            text-align: center;
+        }
+        .stat-value {
+            font-size: 24px;
+            font-weight: bold;
+            color: #4fc3f7;
+        }
+        .stat-label {
+            font-size: 12px;
+            color: #888;
+        }
+        .rooms-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-top: 15px;
+        }
+        .room-card {
+            background: #0f3460;
+            padding: 15px 20px;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .room-card:hover {
+            background: #16213e;
+            transform: translateY(-2px);
+        }
+        .room-card .room-name {
+            font-weight: 600;
+            margin-bottom: 5px;
+        }
+        .room-card .room-info {
+            font-size: 12px;
+            color: #888;
+        }
+        .log-panel {
+            background: #0f3460;
+            border-radius: 8px;
+            padding: 15px;
+            height: 200px;
+            overflow-y: auto;
+            font-family: monospace;
+            font-size: 12px;
+            margin-top: 20px;
+        }
+        .log-entry {
+            margin-bottom: 5px;
+            padding: 3px 0;
+        }
+        .log-entry.info { color: #4fc3f7; }
+        .log-entry.success { color: #2ed573; }
+        .log-entry.error { color: #ff4757; }
+        .log-entry.warn { color: #ffd93d; }
+
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Rwaj WebRTC Streaming</h1>
+        <p class="subtitle">Horizontally Scalable Live Broadcasting with LiveKit</p>
+        
+        <div style="background: #0f3460; padding: 15px; border-radius: 8px; margin-bottom: 20px; border-left: 4px solid #ffd93d;">
+            <strong style="color: #ffd93d;">⚠️ macOS Docker Note:</strong>
+            <p style="margin-top: 8px; font-size: 14px;">
+                WebRTC may have connectivity issues when LiveKit runs in Docker on macOS due to NAT traversal.
+                If you get "could not establish pc connection" errors, try running LiveKit natively:
+            </p>
+            <code style="display: block; background: #1a1a2e; padding: 10px; margin-top: 10px; border-radius: 4px; font-size: 12px;">
+                brew install livekit<br>
+                livekit-server --dev --keys "devkey: secret" --bind 0.0.0.0
+            </code>
+        </div>
+
+        <div class="tabs">
+            <div class="tab active" onclick="switchTab('broadcaster')">Broadcaster</div>
+            <div class="tab" onclick="switchTab('viewer')">Viewer</div>
+            <div class="tab" onclick="switchTab('monitor')">Monitor</div>
+        </div>
+
+        <!-- Broadcaster Panel -->
+        <div id="broadcasterPanel" class="panel">
+            <h2>Start Broadcasting</h2>
+            <div class="form-row">
+                <div class="form-group">
+                    <label>Room Name</label>
+                    <input type="text" id="broadcastRoomName" placeholder="my-stream" value="demo-room">
+                </div>
+                <div class="form-group">
+                    <label>Your Name</label>
+                    <input type="text" id="broadcasterName" placeholder="Your name" value="broadcaster-1">
+                </div>
+                <div class="form-group" style="display: flex; align-items: flex-end;">
+                    <button onclick="startBroadcast()" id="startBroadcastBtn">Start Broadcast</button>
+                </div>
+            </div>
+
+            <div class="video-grid">
+                <div class="video-container">
+                    <video id="localVideo" autoplay muted playsinline></video>
+                    <div class="video-label">Local Preview</div>
+                </div>
+            </div>
+
+            <div class="stats-bar">
+                <div class="stat">
+                    <div class="stat-value" id="broadcastViewers">0</div>
+                    <div class="stat-label">Viewers</div>
+                </div>
+                <div class="stat">
+                    <div class="stat-value" id="broadcastDuration">00:00</div>
+                    <div class="stat-label">Duration</div>
+                </div>
+                <div class="stat">
+                    <div class="stat-value" id="broadcastNode">-</div>
+                    <div class="stat-label">Origin Node</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Viewer Panel -->
+        <div id="viewerPanel" class="panel hidden">
+            <h2>Watch Streams</h2>
+            
+            <div class="form-row">
+                <div class="form-group">
+                    <label>Room Name</label>
+                    <input type="text" id="viewerRoomName" placeholder="Room to join" value="demo-room">
+                </div>
+                <div class="form-group">
+                    <label>Your Name</label>
+                    <input type="text" id="viewerName" placeholder="Your name">
+                </div>
+                <div class="form-group" style="display: flex; align-items: flex-end;">
+                    <button onclick="joinAsViewer()" id="joinViewerBtn">Join Stream</button>
+                </div>
+            </div>
+
+            <h3 style="margin-top: 20px; margin-bottom: 10px;">Available Rooms</h3>
+            <div class="rooms-list" id="availableRooms">
+                <p style="color: #888;">Click "Refresh" to load available rooms</p>
+            </div>
+            <button onclick="loadRooms()" style="margin-top: 15px;">Refresh Rooms</button>
+
+            <div class="video-grid" id="remoteVideos">
+                <!-- remote video will go here -->
+            </div>
+
+            <div class="stats-bar">
+                <div class="stat">
+                    <div class="stat-value" id="viewerNode">-</div>
+                    <div class="stat-label">Connected Node</div>
+                </div>
+                <div class="stat">
+                    <div class="stat-value" id="viewerLatency">-</div>
+                    <div class="stat-label">Latency</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Monitor Panel -->
+        <div id="monitorPanel" class="panel hidden">
+            <h2>Cluster Status</h2>
+            
+            <div class="stats-bar">
+                <div class="stat">
+                    <div class="stat-value" id="totalNodes">-</div>
+                    <div class="stat-label">Total Nodes</div>
+                </div>
+                <div class="stat">
+                    <div class="stat-value" id="healthyNodes">-</div>
+                    <div class="stat-label">Healthy</div>
+                </div>
+                <div class="stat">
+                    <div class="stat-value" id="totalRooms">-</div>
+                    <div class="stat-label">Active Rooms</div>
+                </div>
+            </div>
+
+            <button onclick="refreshMonitor()" style="margin-top: 20px;">Refresh Stats</button>
+
+            <div id="nodesInfo" style="margin-top: 20px;"></div>
+        </div>
+
+        <!-- Log Panel -->
+        <div class="log-panel" id="logPanel">
+            <div class="log-entry info">Ready to connect...</div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = 'http://localhost:8000/api/streaming';
+        let room = null;
+        let localParticipant = null;
+        let broadcastStartTime = null;
+        let durationInterval = null;
+
+        // generate random viewer name
+        document.getElementById('viewerName').value = 'viewer-' + Math.random().toString(36).substring(7);
+
+        function log(message, type = 'info') {
+            const panel = document.getElementById('logPanel');
+            const entry = document.createElement('div');
+            entry.className = `log-entry ${type}`;
+            entry.textContent = `[${new Date().toLocaleTimeString()}] ${message}`;
+            panel.appendChild(entry);
+            panel.scrollTop = panel.scrollHeight;
+        }
+
+        function switchTab(tab) {
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            document.querySelectorAll('.panel').forEach(p => p.classList.add('hidden'));
+            
+            event.target.classList.add('active');
+            document.getElementById(tab + 'Panel').classList.remove('hidden');
+        }
+
+        async function startBroadcast() {
+            const roomName = document.getElementById('broadcastRoomName').value.trim();
+            const name = document.getElementById('broadcasterName').value.trim();
+            
+            if (!roomName || !name) {
+                log('Please enter room name and your name', 'error');
+                return;
+            }
+
+            try {
+                log('Creating room...');
+                
+                // create room first
+                const createResp = await fetch(`${API_BASE}/rooms`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        room_name: roomName,
+                        broadcaster_id: name
+                    })
+                });
+
+                if (!createResp.ok && createResp.status !== 409) {
+                    throw new Error('Failed to create room');
+                }
+
+                log('Getting broadcast token...');
+
+                // get token
+                const tokenResp = await fetch(`${API_BASE}/join`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        room_name: roomName,
+                        participant_id: name,
+                        is_broadcaster: true
+                    })
+                });
+
+                if (!tokenResp.ok) throw new Error('Failed to get token');
+                
+                const tokenData = await tokenResp.json();
+                log(`Connecting to ${tokenData.node}...`);
+                document.getElementById('broadcastNode').textContent = tokenData.node;
+
+                // connect to livekit
+                room = new LivekitClient.Room();
+                
+                room.on(LivekitClient.RoomEvent.Connected, () => {
+                    log('Connected to room!', 'success');
+                    broadcastStartTime = Date.now();
+                    startDurationTimer();
+                });
+
+                room.on(LivekitClient.RoomEvent.ParticipantConnected, (participant) => {
+                    log(`Viewer joined: ${participant.identity}`, 'info');
+                    updateViewerCount();
+                });
+
+                room.on(LivekitClient.RoomEvent.ParticipantDisconnected, (participant) => {
+                    log(`Viewer left: ${participant.identity}`, 'info');
+                    updateViewerCount();
+                });
+
+                room.on(LivekitClient.RoomEvent.Disconnected, () => {
+                    log('Disconnected from room', 'warn');
+                    stopDurationTimer();
+                });
+
+                await room.connect(tokenData.url, tokenData.token);
+
+                // start publishing camera and mic
+                log('Requesting camera and microphone access...');
+                try {
+                    await room.localParticipant.enableCameraAndMicrophone();
+                    
+                    // show local video
+                    const videoTrack = room.localParticipant.getTrackPublication(LivekitClient.Track.Source.Camera);
+                    if (videoTrack && videoTrack.track) {
+                        const videoEl = document.getElementById('localVideo');
+                        videoTrack.track.attach(videoEl);
+                    }
+                    
+                    log('Broadcasting started!', 'success');
+                } catch (mediaErr) {
+                    log(`Media access error: ${mediaErr.message}. Please allow camera/mic access.`, 'error');
+                    throw mediaErr;
+                }
+
+                document.getElementById('startBroadcastBtn').textContent = 'Stop Broadcast';
+                document.getElementById('startBroadcastBtn').classList.add('danger');
+                document.getElementById('startBroadcastBtn').onclick = stopBroadcast;
+                
+                // start polling for participants
+                startParticipantPolling(roomName);
+
+            } catch (err) {
+                log(`Error: ${err.message}`, 'error');
+                console.error(err);
+                // cleanup on error
+                if (room) {
+                    await room.disconnect();
+                    room = null;
+                }
+            }
+        }
+
+        async function stopBroadcast() {
+            stopParticipantPolling();
+            
+            if (room) {
+                await room.disconnect();
+                room = null;
+            }
+            
+            stopDurationTimer();
+            document.getElementById('localVideo').srcObject = null;
+            document.getElementById('startBroadcastBtn').textContent = 'Start Broadcast';
+            document.getElementById('startBroadcastBtn').classList.remove('danger');
+            document.getElementById('startBroadcastBtn').onclick = startBroadcast;
+            document.getElementById('broadcastViewers').textContent = '0';
+            log('Broadcast stopped', 'info');
+        }
+
+        function updateViewerCount() {
+            if (room) {
+                const count = room.remoteParticipants.size;
+                document.getElementById('broadcastViewers').textContent = count;
+                
+                // also show who's watching
+                const participants = Array.from(room.remoteParticipants.values());
+                if (participants.length > 0) {
+                    const names = participants.map(p => p.identity).join(', ');
+                    log(`Current viewers: ${names}`, 'info');
+                }
+            }
+        }
+
+        // poll for participant updates
+        let participantPollInterval = null;
+        
+        function startParticipantPolling(roomName) {
+            if (participantPollInterval) return;
+            
+            participantPollInterval = setInterval(async () => {
+                try {
+                    const resp = await fetch(`${API_BASE}/rooms/${roomName}/participants`);
+                    const data = await resp.json();
+                    
+                    if (data.count > 0) {
+                        document.getElementById('broadcastViewers').textContent = data.count - 1; // exclude broadcaster
+                    }
+                } catch (err) {
+                    // ignore errors
+                }
+            }, 5000); // poll every 5 seconds
+        }
+        
+        function stopParticipantPolling() {
+            if (participantPollInterval) {
+                clearInterval(participantPollInterval);
+                participantPollInterval = null;
+            }
+        }
+
+        function startDurationTimer() {
+            durationInterval = setInterval(() => {
+                if (broadcastStartTime) {
+                    const elapsed = Math.floor((Date.now() - broadcastStartTime) / 1000);
+                    const mins = Math.floor(elapsed / 60).toString().padStart(2, '0');
+                    const secs = (elapsed % 60).toString().padStart(2, '0');
+                    document.getElementById('broadcastDuration').textContent = `${mins}:${secs}`;
+                }
+            }, 1000);
+        }
+
+        function stopDurationTimer() {
+            if (durationInterval) {
+                clearInterval(durationInterval);
+                durationInterval = null;
+            }
+        }
+
+        async function loadRooms() {
+            try {
+                const resp = await fetch(`${API_BASE}/rooms`);
+                const rooms = await resp.json();
+                
+                const container = document.getElementById('availableRooms');
+                container.innerHTML = '';
+
+                if (rooms.length === 0) {
+                    container.innerHTML = '<p style="color: #888;">No active rooms</p>';
+                    return;
+                }
+
+                rooms.forEach(r => {
+                    const card = document.createElement('div');
+                    card.className = 'room-card';
+                    card.onclick = () => {
+                        document.getElementById('viewerRoomName').value = r.room_name;
+                    };
+                    card.innerHTML = `
+                        <div class="room-name">${r.room_name}</div>
+                        <div class="room-info">
+                            Broadcaster: ${r.broadcaster_id}<br>
+                            Origin: ${r.origin_node}
+                        </div>
+                    `;
+                    container.appendChild(card);
+                });
+
+            } catch (err) {
+                log(`Error loading rooms: ${err.message}`, 'error');
+            }
+        }
+
+        async function joinAsViewer() {
+            const roomName = document.getElementById('viewerRoomName').value.trim();
+            const name = document.getElementById('viewerName').value.trim();
+
+            if (!roomName || !name) {
+                log('Please enter room name and your name', 'error');
+                return;
+            }
+
+            try {
+                log('Getting viewer token...');
+
+                const resp = await fetch(`${API_BASE}/join`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        room_name: roomName,
+                        participant_id: name,
+                        is_broadcaster: false
+                    })
+                });
+
+                if (!resp.ok) throw new Error('Failed to get token');
+
+                const tokenData = await resp.json();
+                log(`Assigned to node: ${tokenData.node}`);
+                document.getElementById('viewerNode').textContent = tokenData.node;
+
+                room = new LivekitClient.Room();
+
+                room.on(LivekitClient.RoomEvent.TrackSubscribed, (track, publication, participant) => {
+                    log(`Subscribed to ${participant.identity}'s ${track.kind}`, 'success');
+                    
+                    if (track.kind === 'video') {
+                        const container = document.getElementById('remoteVideos');
+                        
+                        // create video element
+                        let videoContainer = document.getElementById(`video-${participant.identity}`);
+                        if (!videoContainer) {
+                            videoContainer = document.createElement('div');
+                            videoContainer.id = `video-${participant.identity}`;
+                            videoContainer.className = 'video-container';
+                            videoContainer.innerHTML = `
+                                <video autoplay playsinline></video>
+                                <div class="video-label">${participant.identity}</div>
+                            `;
+                            container.appendChild(videoContainer);
+                        }
+
+                        track.attach(videoContainer.querySelector('video'));
+                    }
+                });
+
+                room.on(LivekitClient.RoomEvent.TrackUnsubscribed, (track, publication, participant) => {
+                    log(`Unsubscribed from ${participant.identity}'s ${track.kind}`, 'info');
+                    track.detach();
+                });
+
+                room.on(LivekitClient.RoomEvent.Disconnected, () => {
+                    log('Disconnected from stream', 'warn');
+                });
+
+                await room.connect(tokenData.url, tokenData.token);
+                log('Connected as viewer!', 'success');
+
+                document.getElementById('joinViewerBtn').textContent = 'Leave Stream';
+                document.getElementById('joinViewerBtn').classList.add('danger');
+                document.getElementById('joinViewerBtn').onclick = leaveStream;
+
+            } catch (err) {
+                log(`Error: ${err.message}`, 'error');
+                console.error(err);
+            }
+        }
+
+        async function leaveStream() {
+            if (room) {
+                await room.disconnect();
+                room = null;
+            }
+
+            document.getElementById('remoteVideos').innerHTML = '';
+            document.getElementById('joinViewerBtn').textContent = 'Join Stream';
+            document.getElementById('joinViewerBtn').classList.remove('danger');
+            document.getElementById('joinViewerBtn').onclick = joinAsViewer;
+            log('Left stream', 'info');
+        }
+
+        async function refreshMonitor() {
+            try {
+                // get node stats
+                const nodesResp = await fetch(`${API_BASE}/nodes`);
+                const nodesData = await nodesResp.json();
+                
+                const nodes = nodesData.nodes || {};
+                const nodeCount = Object.keys(nodes).length;
+                const healthyCount = Object.values(nodes).filter(n => n.is_healthy).length;
+
+                document.getElementById('totalNodes').textContent = nodeCount;
+                document.getElementById('healthyNodes').textContent = healthyCount;
+
+                // display node info
+                const container = document.getElementById('nodesInfo');
+                container.innerHTML = '<h3 style="margin-bottom: 15px;">Node Details</h3>';
+                
+                Object.entries(nodes).forEach(([id, info]) => {
+                    const card = document.createElement('div');
+                    card.style.cssText = 'background: #0f3460; padding: 15px; border-radius: 8px; margin-bottom: 10px;';
+                    card.innerHTML = `
+                        <strong>${id}</strong> - ${info.host}:${info.port}<br>
+                        <span style="color: ${info.is_healthy ? '#2ed573' : '#ff4757'}">
+                            ${info.is_healthy ? '● Healthy' : '● Unhealthy'}
+                        </span>
+                        <span style="margin-left: 20px;">Viewers: ${info.current_viewers}</span>
+                    `;
+                    container.appendChild(card);
+                });
+
+                // get rooms
+                const roomsResp = await fetch(`${API_BASE}/rooms`);
+                const rooms = await roomsResp.json();
+                document.getElementById('totalRooms').textContent = rooms.length;
+
+                log('Monitor refreshed', 'success');
+
+            } catch (err) {
+                log(`Error refreshing monitor: ${err.message}`, 'error');
+            }
+        }
+
+        // auto-refresh rooms on viewer tab
+        document.querySelector('.tab:nth-child(2)').addEventListener('click', loadRooms);
+    </script>
+</body>
+</html>

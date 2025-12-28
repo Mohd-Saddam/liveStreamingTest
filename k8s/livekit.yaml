@@ -1,0 +1,65 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: livekit
+  namespace: rwaj
+spec:
+  replicas: 2  # multiple livekit nodes for scaling viewers
+  selector:
+    matchLabels:
+      app: livekit
+  template:
+    metadata:
+      labels:
+        app: livekit
+    spec:
+      containers:
+      - name: livekit
+        image: livekit/livekit-server:latest
+        ports:
+        - containerPort: 7880
+          name: http
+        - containerPort: 7881
+          name: rtc
+        env:
+        - name: LIVEKIT_KEYS
+          value: "devkey: secret"
+        args: ["--dev", "--bind", "0.0.0.0"]
+        resources:
+          requests:
+            memory: "128Mi"
+            cpu: "100m"
+          limits:
+            memory: "512Mi"
+            cpu: "500m"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: livekit
+  namespace: rwaj
+spec:
+  selector:
+    app: livekit
+  ports:
+  - port: 7880
+    targetPort: 7880
+    name: http
+  - port: 7881
+    targetPort: 7881
+    name: rtc
+---
+# headless service for individual pod access
+apiVersion: v1
+kind: Service
+metadata:
+  name: livekit-headless
+  namespace: rwaj
+spec:
+  clusterIP: None
+  selector:
+    app: livekit
+  ports:
+  - port: 7880
+    targetPort: 7880
+    name: http
