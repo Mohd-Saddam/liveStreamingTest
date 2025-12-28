@@ -88,11 +88,43 @@ brew install livekit
 python --version  # need 3.11+
 ```
 
+**4. Poetry** (package manager - optional but recommended)
+```bash
+# Install Poetry
+pip install poetry
+
+# Or on Mac with Homebrew
+brew install poetry
+```
+
 ---
 
 ## Getting Started
 
 Here's how to get everything running locally. Follow these steps in order.
+
+### Step 0: Install Dependencies (Choose One)
+
+**Option A: Using Poetry (recommended)**
+```bash
+# Create virtual environment and install dependencies
+poetry install
+
+# Activate the environment
+poetry shell
+```
+
+**Option B: Using pip**
+```bash
+# Create virtual environment
+python -m venv .venv
+source .venv/bin/activate  # On Windows: .venv\Scripts\activate
+
+# Install dependencies
+pip install -r requirements.txt
+```
+
+**Why Poetry?** It locks exact versions of all dependencies (including sub-dependencies) in `poetry.lock`, ensuring everyone gets identical environments. No more "works on my machine" issues.
 
 ### Step 1: Start LiveKit
 
@@ -204,11 +236,14 @@ If you want to run the automated test instead:
 
 ```bash
 # Set up Python environment (first time only)
+# Option 1: Using Poetry
+poetry install
+poetry run python scripts/test_websocket.py
+
+# Option 2: Using pip
 python3 -m venv .venv
 source .venv/bin/activate
 pip install websockets
-
-# Run the test
 python scripts/test_websocket.py
 ```
 
@@ -350,12 +385,14 @@ This verifies that messages sent to one pod are received by clients on other pod
 
 **Automated test:**
 ```bash
-# install dependencies first
+# Using Poetry
+poetry install
+poetry run python scripts/test_websocket.py
+
+# Or using pip
 python -m venv .venv
 source .venv/bin/activate  # on Windows: .venv\Scripts\activate
 pip install websockets
-
-# run the test
 python scripts/test_websocket.py
 
 # you should see:
