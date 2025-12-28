@@ -1,5 +1,3 @@
-version: '3.8'
-
 services:
   # Redis for pub/sub and state sharing between server pods
   redis:
@@ -21,8 +19,8 @@ services:
       - SERVER_ID=api-pod-1
       - REDIS_HOST=redis
       - REDIS_PORT=6379
-      - LIVEKIT_URL=ws://livekit-1:7880
-      - LIVEKIT_HTTP_URL=http://livekit-1:7880
+      - LIVEKIT_URL=ws://host.docker.internal:7880
+      - LIVEKIT_HTTP_URL=http://host.docker.internal:7880
       - LIVEKIT_API_KEY=devkey
       - LIVEKIT_API_SECRET=secret
     depends_on:
@@ -39,8 +37,8 @@ services:
       - SERVER_ID=api-pod-2
       - REDIS_HOST=redis
       - REDIS_PORT=6379
-      - LIVEKIT_URL=ws://livekit-1:7880
-      - LIVEKIT_HTTP_URL=http://livekit-1:7880
+      - LIVEKIT_URL=ws://host.docker.internal:7880
+      - LIVEKIT_HTTP_URL=http://host.docker.internal:7880
       - LIVEKIT_API_KEY=devkey
       - LIVEKIT_API_SECRET=secret
     depends_on:
@@ -57,8 +55,8 @@ services:
       - SERVER_ID=api-pod-3
       - REDIS_HOST=redis
       - REDIS_PORT=6379
-      - LIVEKIT_URL=ws://livekit-1:7880
-      - LIVEKIT_HTTP_URL=http://livekit-1:7880
+      - LIVEKIT_URL=ws://host.docker.internal:7880
+      - LIVEKIT_HTTP_URL=http://host.docker.internal:7880
       - LIVEKIT_API_KEY=devkey
       - LIVEKIT_API_SECRET=secret
     depends_on:
@@ -66,30 +64,8 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
-  # LiveKit server 1 (origin for streams)
-  # NOTE: On macOS, LiveKit WebRTC works better with host networking
-  # For local dev, you may want to run LiveKit directly:
-  # docker run --rm -p 7881:7880 -e LIVEKIT_KEYS="devkey: secret" livekit/livekit-server --dev
-  livekit-1:
-    image: livekit/livekit-server:latest
-    ports:
-      - "7881:7880"
-      - "7882-7900:7882-7900/udp"
-    environment:
-      LIVEKIT_KEYS: "devkey: secret"
-    command: --dev --bind 0.0.0.0
-    restart: unless-stopped
-
-  # LiveKit server 2 (edge for viewers)
-  livekit-2:
-    image: livekit/livekit-server:latest
-    ports:
-      - "7891:7880"
-      - "7901-7920:7901-7920/udp"
-    environment:
-      LIVEKIT_KEYS: "devkey: secret"
-    command: --dev --bind 0.0.0.0
-    restart: unless-stopped
+  # NOTE: LiveKit servers removed - run natively on macOS for better WebRTC support
+  # Start with: nohup livekit-server --dev --port 7880 > livekit.log 2>&1 &
 
   # Nginx load balancer to distribute traffic
   nginx:
