@@ -2,6 +2,34 @@
 
 This is a real-time communication platform built with FastAPI. It handles WebSocket messaging across multiple servers and WebRTC live streaming. The main challenge was making everything work horizontally - meaning you can add more servers and the load gets distributed automatically.
 
+## Quick Start from GitHub
+
+**Clone and run locally:**
+
+```bash
+# 1. Clone the repository
+git clone https://github.com/Mohd-Saddam/liveStreamingTest.git
+cd liveStreamingTest
+
+# 2. Install dependencies
+poetry install
+# Or with pip: python -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt
+
+# 3. Start LiveKit
+nohup livekit-server --dev --port 7880 > livekit.log 2>&1 &
+
+# 4. Start all services
+docker-compose up -d
+
+# 5. Verify everything is running
+curl http://localhost:8000/health
+curl http://localhost:7880
+
+# Done! Open http://localhost:8000/static/streaming.html
+```
+
+---
+
 ## What's Inside
 
 The system has three main parts:
